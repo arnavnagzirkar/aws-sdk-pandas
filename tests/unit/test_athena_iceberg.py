@@ -1270,3 +1270,75 @@ def test_build_order_by_clause_multiple() -> None:
 
     result = _build_order_by_clause(["name", "day(ts)"])
     assert result == 'ORDER BY "name", "ts"'
+
+
+def test_validate_args_conditional_merge_missing_string() -> None:
+    from awswrangler.athena._utils import _WorkGroupConfig
+    from awswrangler.athena._write_iceberg import _validate_args
+
+    wg_config = _WorkGroupConfig(
+        enforced=False,
+        s3_output="s3://bucket/output/",
+        encryption=None,
+        kms_key=None,
+        managed_results=False,
+    )
+    with pytest.raises(wr.exceptions.InvalidArgumentCombination):
+        _validate_args(
+            df=pd.DataFrame({"id": [1], "val": [10]}),
+            temp_path="s3://bucket/temp/",
+            wg_config=wg_config,
+            mode="append",
+            partition_cols=None,
+            merge_cols=["id"],
+            merge_condition="conditional_merge",
+            conditional_merge_string=None,
+        )
+
+
+def test_validate_args_invalid_merge_condition() -> None:
+    from awswrangler.athena._utils import _WorkGroupConfig
+    from awswrangler.athena._write_iceberg import _validate_args
+
+    wg_config = _WorkGroupConfig(
+        enforced=False,
+        s3_output="s3://bucket/output/",
+        encryption=None,
+        kms_key=None,
+        managed_results=False,
+    )
+    with pytest.raises(wr.exceptions.InvalidArgumentValue):
+        _validate_args(
+            df=pd.DataFrame({"id": [1], "val": [10]}),
+            temp_path="s3://bucket/temp/",
+            wg_config=wg_config,
+            mode="append",
+            partition_cols=None,
+            merge_cols=["id"],
+            merge_condition="invalid_condition",  # type: ignore[arg-type]
+        )
+
+
+def test_validate_args_conditional_merge_with_string() -> None:
+    from awswrangler.athena._utils import _WorkGroupConfig
+    from awswrangler.athena._write_iceberg import _validate_args
+
+    wg_config = _WorkGroupConfig(
+        enforced=False,
+        s3_output="s3://bucket/output/",
+        encryption=None,
+        kms_key=None,
+        managed_results=False,
+    )
+    # Should not raise
+    _validate_args(
+        df=pd.DataFrame({"id": [1], "updated_at": [100]}),
+        temp_path="s3://bucket/temp/",
+        wg_config=wg_config,
+        mode="append",
+        partition_cols=None,
+        merge_cols=["id"],
+        merge_condition="conditional_merge",
+        conditional_merge_string="target.updated_at < source.updated_at",
+    )
+
